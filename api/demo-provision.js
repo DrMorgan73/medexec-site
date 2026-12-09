@@ -15,34 +15,37 @@
    store — that signing record is the verification for this path. It is
    never called for CURAVIA or IEC signings, and never by a browser.
 
+   SERVER-SIDE REGISTRY (M-1 fix, 2026-12-09): the registry is a JSON
+   document in a PRIVATE GitHub repo, read/written ONLY here through
+   the GitHub Contents API (api/_registry.js). The old design committed
+   guest names, emails and live activation tokens to the PUBLIC file
+   demo/provisioning.js and served it to anyone at
+   https://getmedexec.com/demo/provisioning.js — that file is deleted
+   by this fix and nothing in this endpoint (or any endpoint) ever
+   returns registry contents to a caller.
+
    WHAT IT DOES
-   1. Reads the CURRENT demo/provisioning.js from the medexec-site repo
-      (GitHub Contents API) — provisioning.js stays the single source
-      of truth and the demo's client-side auth design is untouched.
-   2. Idempotency by signer email (the stated rule):
+   1. Idempotency by signer email (the stated rule):
         no entry            → create one (status "invited", fresh
-                              one-time token), commit to the repo,
-                              Vercel redeploys provisioning.js;
+                              one-time token), commit to the registry;
         entry "invited"     → NO duplicate: resend the SAME activation
                               link, but only because this call follows
                               a fresh completed signing;
         entry "active"      → no email (they already have access);
         entry paused/revoked → no email (administrative control wins).
       The seed account has status "active", so it follows that rule.
-      Existing entries are preserved byte-for-byte: a new entry is
-      INSERTED before the array's closing bracket; nothing is rewritten.
-   3. Waits (bounded poll) until the new token is visible on the live
-      https://getmedexec.com/demo/provisioning.js, so the activation
-      link works when the email lands, then sends the activation email
-      via THIS project's Resend route (RESEND_API_KEY) — the approved
-      template, subject "Your MEDEXEC demo account is ready — activate
-      your access", signed with the ORG signature (api/_signature.js —
-      logo + MEDEXEC · IEC, Inc., no personal name; DrMorgan's 18:55
-      correction for system mail). Sender is Resend's onboarding
-      address until getmedexec.com is verified in Resend (checked
-      2026-11-04: not verified — no resend._domainkey / send-subdomain
-      DNS records); DEMO_PROVISION_FROM then flips the From to
-      info@getmedexec.com with no code change.
+   2. Verifies the new entry by re-reading the registry after the
+      commit, so the activation link works when the email lands, then
+      sends the activation email via THIS project's Resend route
+      (RESEND_API_KEY) — the approved template, subject "Your MEDEXEC
+      demo account is ready — activate your access", signed with the
+      ORG signature (api/_signature.js — logo + MEDEXEC · IEC, Inc.,
+      no personal name; DrMorgan's 18:55 correction for system mail).
+      Sender is Resend's onboarding address until getmedexec.com is
+      verified in Resend (checked 2026-11-04: not verified — no
+      resend._domainkey / send-subdomain DNS records);
+      DEMO_PROVISION_FROM then flips the From to info@getmedexec.com
+      with no code change.
 
    FAIL-CLOSED, like /api/demo-notify: with DEMO_PROVISION_SECRET or
    DEMO_PROVISION_GITHUB_TOKEN unset, nothing is provisioned and
@@ -53,37 +56,24 @@
 
    Env (this Vercel project — medexec-site):
      DEMO_PROVISION_SECRET        shared secret the MEDEXEC app sends
-     DEMO_PROVISION_GITHUB_TOKEN  fine-grained GitHub token (DrMorgan73,
-                                  THIS repo only, Contents read/write)
+     DEMO_PROVISION_GITHUB_TOKEN  fine-grained GitHub token (Contents
+                                  read/write on the REGISTRY repo)
+     DEMO_REGISTRY_REPO           private registry repo
+                                  (default DrMorgan73/medexec-demo-registry)
+     DEMO_REGISTRY_PATH           registry file (default demo-registry.json)
      RESEND_API_KEY               the sending key (already configured)
      DEMO_PROVISION_FROM          optional sender override
-     DEMO_PROVISION_REPO          optional, default DrMorgan73/medexec-site
-     DEMO_PROVISION_LIVE_URL      optional live provisioning.js URL
-                                  (poll target; tests override it)
    ===================================================================== */
 
 const crypto = require("crypto");
-const vm = require("vm");
+const registry = require("./_registry");
 const { SIGNATURE_TEXT, SIGNATURE_HTML } = require("./_signature");
 
-const REPO = process.env.DEMO_PROVISION_REPO || "DrMorgan73/medexec-site";
-const FILE_PATH = "demo/provisioning.js";
-const LIVE_URL =
-  process.env.DEMO_PROVISION_LIVE_URL || "https://getmedexec.com/demo/provisioning.js";
 const FROM =
   process.env.DEMO_PROVISION_FROM ||
   process.env.DEMO_NOTIFY_FROM ||
   "MEDEXEC Demo Portal <onboarding@resend.dev>";
 const ACTIVATION_BASE = "https://getmedexec.com/demo/activate/?token=";
-const SEED_EMAIL = "demo@medexec.example";
-
-/* ------------------------------------------------------------------ */
-/* Small helpers                                                       */
-/* ------------------------------------------------------------------ */
-
-function normalizeEmail(email) {
-  return String(email || "").trim().toLowerCase();
-}
 
 function plausibleEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
@@ -147,89 +137,6 @@ function easternIso(date) {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}${sign}${oh}:${om}`;
 }
 
-/* Parse the entries out of a provisioning.js source text. The file is
-   our own controlled artifact (the notify endpoint require()s it), so
-   evaluating it in an empty vm sandbox to read the one constant is
-   safe and robust to comments/formatting inside the array. */
-function parseProvisioning(source) {
-  const sandbox = {};
-  vm.createContext(sandbox);
-  /* A top-level `const` never lands on the sandbox object — read it
-     back as the script's completion value instead. */
-  const list = vm.runInContext(
-    String(source || "") + "\n;DEMO_PROVISIONED_ACCOUNTS;",
-    sandbox,
-    { timeout: 1000 }
-  );
-  if (!Array.isArray(list)) throw new Error("provisioning_parse_failed");
-  return list;
-}
-
-/* Insert a new entry just before the array's closing bracket, leaving
-   every existing byte in place (entries survive byte-for-byte). */
-function insertEntry(source, entry) {
-  const text = String(source);
-  const close = text.lastIndexOf("\n];");
-  if (close < 0) throw new Error("provisioning_shape_unexpected");
-  const entryText =
-    ",\n  {\n" +
-    `    email: ${JSON.stringify(entry.email)},\n` +
-    `    name: ${JSON.stringify(entry.name)},\n` +
-    `    token: ${JSON.stringify(entry.token)},\n` +
-    `    status: ${JSON.stringify(entry.status)},\n` +
-    `    issuedAt: ${JSON.stringify(entry.issuedAt)}\n` +
-    "  }";
-  return text.slice(0, close) + entryText + text.slice(close);
-}
-
-/* ------------------------------------------------------------------ */
-/* GitHub Contents API (repo is the provisioning store)                */
-/* ------------------------------------------------------------------ */
-
-function ghHeaders(token) {
-  return {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "Content-Type": "application/json",
-    "User-Agent": "medexec-demo-provision"
-  };
-}
-
-async function ghGetFile(token) {
-  const r = await fetch(
-    `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}`,
-    { headers: ghHeaders(token) }
-  );
-  if (!r.ok) throw new Error(`github_get_${r.status}`);
-  const data = await r.json();
-  const source = Buffer.from(String(data.content || ""), "base64").toString("utf8");
-  return { source, sha: data.sha };
-}
-
-async function ghPutFile(token, sha, source, message) {
-  const r = await fetch(
-    `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}`,
-    {
-      method: "PUT",
-      headers: ghHeaders(token),
-      body: JSON.stringify({
-        message,
-        sha,
-        content: Buffer.from(source, "utf8").toString("base64"),
-        committer: { name: "DrMorgan73", email: "DrMorgan73@users.noreply.github.com" },
-        author: { name: "DrMorgan73", email: "DrMorgan73@users.noreply.github.com" }
-      })
-    }
-  );
-  if (!r.ok) {
-    const err = new Error(`github_put_${r.status}`);
-    err.status = r.status;
-    throw err;
-  }
-  return r.json().catch(() => ({}));
-}
-
 /* ------------------------------------------------------------------ */
 /* Activation email — the approved template, full signature            */
 /* ------------------------------------------------------------------ */
@@ -287,36 +194,17 @@ async function sendActivationEmail(key, name, email, token) {
   return data.id || null;
 }
 
-/* Bounded wait for the committed token to be live, so the activation
-   link works when the email lands. Best-effort: the email is sent
-   regardless; the result is reported in the response and the logs. */
-async function waitForLiveToken(token, attempts = 10, delayMs = 2500) {
-  for (let i = 0; i < attempts; i++) {
-    try {
-      const r = await fetch(`${LIVE_URL}?dp=${Date.now()}`, { headers: { "Cache-Control": "no-cache" } });
-      if (r.ok) {
-        const body = await r.text();
-        if (body.includes(token)) return true;
-      }
-    } catch (e) { /* keep polling */ }
-    if (i < attempts - 1) await new Promise(res => setTimeout(res, delayMs));
-  }
-  return false;
-}
-
 /* ------------------------------------------------------------------ */
 /* Provisioning decision                                               */
 /* ------------------------------------------------------------------ */
 
-/* Returns { entry, created } — commits a new entry when needed. One
-   retry on a sha conflict (a concurrent commit), re-checking
-   idempotency from the fresh file before inserting again. */
-async function ensureEntry(token, name, email) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { source, sha } = await ghGetFile(token);
-    const list = parseProvisioning(source);
-    const existing = list.find(a => normalizeEmail(a.email) === email) || null;
-    if (existing) return { entry: existing, created: false };
+/* Returns { entry, created } — commits a new entry when needed. The
+   registry module retries once on a sha conflict, re-checking
+   idempotency from the fresh document before inserting again. */
+async function ensureEntry(name, email) {
+  const out = await registry.updateRegistry(reg => {
+    const existing = registry.findByEmail(reg, email);
+    if (existing) return { registry: reg, skip: true, result: { entry: existing, created: false } };
     const entry = {
       email,
       name,
@@ -324,16 +212,23 @@ async function ensureEntry(token, name, email) {
       status: "invited",
       issuedAt: easternIso(new Date())
     };
-    const next = insertEntry(source, entry);
-    try {
-      await ghPutFile(token, sha, next, `Demo: provision ${name} (${email}) — website NDA signing`);
-      return { entry, created: true };
-    } catch (e) {
-      if ((e.status === 409 || e.status === 422) && attempt === 0) continue;
-      throw e;
-    }
+    reg.accounts.push(entry);
+    return { registry: reg, result: { entry, created: true } };
+  }, `Demo: provision ${name} (${email}) — website NDA signing`);
+  return out.result;
+}
+
+/* Post-commit verification: re-read the registry and confirm the
+   entry is there, so the activation link works when the email lands.
+   Best-effort — the email is sent regardless. */
+async function verifyEntryLive(email, token) {
+  try {
+    const { registry: reg } = await registry.loadRegistry();
+    const entry = registry.findByEmail(reg, email);
+    return !!entry && entry.token === token;
+  } catch (e) {
+    return false;
   }
-  throw new Error("github_conflict");
 }
 
 /* ------------------------------------------------------------------ */
@@ -355,7 +250,7 @@ module.exports = async function handler(req, res) {
 
   const body = await readBody(req);
   const name = String(body.name || "").trim().slice(0, 200);
-  const email = normalizeEmail(body.email);
+  const email = registry.normalizeEmail(body.email);
   if (!name || !plausibleEmail(email)) {
     return reply(res, 400, { ok: false, error: "invalid_signer" });
   }
@@ -368,7 +263,7 @@ module.exports = async function handler(req, res) {
 
   let outcome;
   try {
-    outcome = await ensureEntry(ghToken, name, email);
+    outcome = await ensureEntry(name, email);
   } catch (e) {
     console.error(`[demo-provision] provisioning FAILED for a website NDA signer: ${e && e.message}`);
     return reply(res, 502, { ok: false, error: "provision_failed" });
@@ -390,15 +285,15 @@ module.exports = async function handler(req, res) {
     return reply(res, 500, { ok: false, error: "entry_token_missing" });
   }
 
-  const deployConfirmed = outcome.created ? await waitForLiveToken(entry.token) : true;
-  if (outcome.created && !deployConfirmed) {
-    console.error("[demo-provision] token not yet visible on the live provisioning.js after the poll window; sending the activation email anyway (links do not expire).");
+  const registryConfirmed = outcome.created ? await verifyEntryLive(email, entry.token) : true;
+  if (outcome.created && !registryConfirmed) {
+    console.error("[demo-provision] token not yet visible in the registry after the commit; sending the activation email anyway (links do not expire).");
   }
 
   const key = process.env.RESEND_API_KEY || "";
   if (!key) {
     console.log(`[demo-provision] NO-OP SEND — RESEND_API_KEY is not configured for this project; account ${outcome.created ? "created" : "already invited"} but the activation email was NOT sent.`);
-    return reply(res, 200, { ok: true, created: outcome.created, emailed: false, reason: "not_configured", deployConfirmed });
+    return reply(res, 200, { ok: true, created: outcome.created, emailed: false, reason: "not_configured", registryConfirmed });
   }
 
   try {
@@ -409,21 +304,20 @@ module.exports = async function handler(req, res) {
       created: outcome.created,
       resent: !outcome.created,
       emailed: true,
-      deployConfirmed,
+      registryConfirmed,
       id
     });
   } catch (e) {
     console.error(`[demo-provision] activation email FAILED for a website NDA signer: ${e && e.message}`);
-    return reply(res, 200, { ok: true, created: outcome.created, emailed: false, reason: "send_failed", deployConfirmed });
+    return reply(res, 200, { ok: true, created: outcome.created, emailed: false, reason: "send_failed", registryConfirmed });
   }
 };
 
 /* Exported for the node test suite; harmless in production. */
 module.exports._internals = {
-  parseProvisioning,
-  insertEntry,
   buildActivationEmail,
   easternIso,
-  normalizeEmail,
-  SEED_EMAIL
+  ensureEntry,
+  verifyEntryLive,
+  normalizeEmail: registry.normalizeEmail
 };

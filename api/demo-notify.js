@@ -30,8 +30,12 @@
 
    Server-side discipline (the client is a simulation; this is not):
    - The email recipient, the name, and the account status are
-     derived HERE from demo/provisioning.js — client-supplied
-     name/status ignored for any provisioned account.
+     derived HERE from the server-side demo registry (api/_registry.js)
+     — client-supplied name/status ignored for any provisioned account.
+     The registry is read fresh per request through the GitHub Contents
+     API; a read failure is treated as an empty registry (the old
+     require-time snapshot behaved the same when the file was absent)
+     and logged, so monitoring never breaks the demo flow.
    - An event claiming an email that is NOT provisioned is still
      forwarded (monitoring must not drop it) with the claimed
      identity flagged "identity unverified" in the detail; it can
@@ -52,13 +56,26 @@
      DEMO_NOTIFY_TO      optional recipient override (default below)
      DEMO_ACTIVITY_SECRET shared secret for the IEC Office activity
                          ingest (x-demo-activity-secret header)
+     DEMO_PROVISION_GITHUB_TOKEN
+                         registry read (Contents read on the private
+                         registry repo). Unset → identity lookups
+                         behave as unprovisioned (monitoring still
+                         forwards, flagged unverified).
    ===================================================================== */
 
-let PROVISIONED = [];
-try {
-  PROVISIONED = require("../demo/provisioning.js").DEMO_PROVISIONED_ACCOUNTS || [];
-} catch (e) {
-  PROVISIONED = [];
+const registry = require("./_registry");
+
+/* Fresh registry read per request — always current, never a stale
+   deploy-time snapshot. A read failure degrades to an empty list
+   (logged); monitoring events still forward, email events 403. */
+async function loadProvisioned() {
+  try {
+    const { registry: reg } = await registry.loadRegistry();
+    return reg.accounts || [];
+  } catch (e) {
+    console.error(`[demo-notify] registry read FAILED, treating as unprovisioned: ${e && e.message}`);
+    return [];
+  }
 }
 
 /* ORG email signature incl. the MEDEXEC logo (DrMorgan's rules,
@@ -120,12 +137,12 @@ async function forwardActivity(record) {
 }
 
 function normalizeEmail(email) {
-  return String(email || "").trim().toLowerCase();
+  return registry.normalizeEmail(email);
 }
 
-function findProvisioned(email) {
+function findProvisioned(provisioned, email) {
   const e = normalizeEmail(email);
-  return PROVISIONED.find(a => normalizeEmail(a.email) === e) || null;
+  return provisioned.find(a => normalizeEmail(a.email) === e) || null;
 }
 
 /* e.g. "November 4, 2026 at 6:21:05 PM EST" — the notification's WHEN
@@ -179,8 +196,10 @@ module.exports = async function handler(req, res) {
     return reply(res, 400, { ok: false, error: "unknown_event" });
   }
 
+  const PROVISIONED = await loadProvisioned();
+
   /* ---- Full-monitoring forward (every accepted event) ----
-     Identity is derived HERE from provisioning, exactly as for the
+     Identity is derived HERE from the registry, exactly as for the
      email: a provisioned email gets its provisioned name; the seed
      is flagged; an unprovisioned claimed email is forwarded with the
      claimed identity flagged unverified — never dropped, never
@@ -188,7 +207,7 @@ module.exports = async function handler(req, res) {
      whitelisted, length-capped string; passwords and tokens are
      never read from the body, so they can never leak into the feed. */
   const isSeed = email === SEED_EMAIL;
-  const prov = findProvisioned(email);
+  const prov = findProvisioned(PROVISIONED, email);
   const unverified = !prov && !isSeed;
   let detail = String(body.detail || "").slice(0, 200);
   if (unverified) detail = (detail ? detail + " · " : "") + "identity unverified";
@@ -240,9 +259,9 @@ module.exports = async function handler(req, res) {
     `Who: ${name} (${email})`,
     `What: ${what}`,
     `When: ${when} (America/New_York)`,
-    `Account status (provisioning): ${status}`,
+    `Account status (registry): ${status}`,
     "",
-    "Access is controlled in demo/provisioning.js (invited / active / paused / revoked).",
+    "Access is controlled in the server-side demo registry (invited / active / paused / revoked).",
     "",
     SIGNATURE_TEXT
   ].join("\n");
@@ -253,8 +272,8 @@ module.exports = async function handler(req, res) {
     `<p>Who: ${esc(name)} (${esc(email)})<br>`,
     `What: ${esc(what)}<br>`,
     `When: ${esc(when)} (America/New_York)<br>`,
-    `Account status (provisioning): ${esc(status)}</p>`,
-    "<p>Access is controlled in demo/provisioning.js (invited / active / paused / revoked).</p>",
+    `Account status (registry): ${esc(status)}</p>`,
+    "<p>Access is controlled in the server-side demo registry (invited / active / paused / revoked).</p>",
     SIGNATURE_HTML
   ].join("\n");
 

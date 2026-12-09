@@ -768,14 +768,31 @@ function exportGate(){
    action / logout events with the signed-in demo identity from the
    portal session. The endpoint emails nothing for these — it
    forwards them to the IEC Office activity feed. Fire-and-forget;
-   monitoring never blocks the demo. No passwords or tokens, ever. */
+   monitoring never blocks the demo. No passwords or tokens, ever.
+   The identity below is set ONLY by a successful /api/demo-session
+   validation on load (M-1 fix): the stored value is a signed
+   session token, not an identity object, so it is never parsed
+   here and never trusted without the server. */
+var demoIdentity = null;
+
+async function validateDemoSession(fetchImpl) {
+  var f = fetchImpl || (typeof fetch !== "undefined" ? fetch : null);
+  try {
+    if (typeof localStorage === "undefined" || !f) return null;
+    var token = localStorage.getItem("medexec_demo_session");
+    if (!token) return null;
+    var r = await f("/api/demo-session", { headers: { Authorization: "Bearer " + token } });
+    var data = await r.json().catch(function() { return {}; });
+    if (!r.ok || !data || !data.ok || !data.account) return null;
+    demoIdentity = { name: data.account.name || "", email: data.account.email };
+    return demoIdentity;
+  } catch (e) { return null; }
+}
+
 function reportDemoEvent(event, detail){
   try {
-    if (typeof fetch !== "function" || typeof localStorage === "undefined") return;
-    var raw = localStorage.getItem("medexec_demo_session");
-    if (!raw) return;
-    var s = JSON.parse(raw);
-    if (!s || !s.email) return;
+    if (typeof fetch !== "function" || !demoIdentity || !demoIdentity.email) return;
+    var s = demoIdentity;
     fetch("/api/demo-notify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -868,19 +885,22 @@ if (typeof document !== "undefined") {
     if (ev.target.id === "runAgentBtn") { runAgent(); return; }
     if (ev.target.id === "signOutBtn") { reportDemoEvent("logout"); try { localStorage.removeItem("medexec_demo_session"); } catch(e){} window.location.href = "../"; return; }
   });
-  /* Session gate — the hidden portal (../) is the only door. */
-  var hasSession = false;
-  try { hasSession = !!localStorage.getItem("medexec_demo_session"); } catch(e) {}
-  if (!hasSession) {
-    document.getElementById("lockRoot").style.display = "block";
-    document.getElementById("lockRoot").innerHTML = '<div class="lock-wrap"><div class="lock-card"><div class="brand" style="justify-content:center"><span class="brand-logo"><img src="../../logo.png" alt="MEDEXEC — Evidence. Verified."></span></div><h2 style="font-family:var(--serif);margin:6px 0">Demo access required</h2><p style="font-size:13.5px;color:var(--ink-soft)">This demo is available only to NDA signers through the invitation link. Sign in through the demo portal to continue.</p><a class="btn btn-primary" style="display:inline-block;text-decoration:none" href="../">Go to the Demo Portal</a></div></div>';
-  } else {
-    document.getElementById("appRoot").style.display = "block";
-    render();
-  }
+  /* Session gate — the hidden portal (../) is the only door. The
+     stored token is validated server-side (/api/demo-session, which
+     also re-checks the registry status); a token the server no
+     longer honours shows the lock, exactly like no token at all. */
+  validateDemoSession().then(function(identity) {
+    if (!identity) {
+      document.getElementById("lockRoot").style.display = "block";
+      document.getElementById("lockRoot").innerHTML = '<div class="lock-wrap"><div class="lock-card"><div class="brand" style="justify-content:center"><span class="brand-logo"><img src="../../logo.png" alt="MEDEXEC — Evidence. Verified."></span></div><h2 style="font-family:var(--serif);margin:6px 0">Demo access required</h2><p style="font-size:13.5px;color:var(--ink-soft)">This demo is available only to NDA signers through the invitation link. Sign in through the demo portal to continue.</p><a class="btn btn-primary" style="display:inline-block;text-decoration:none" href="../">Go to the Demo Portal</a></div></div>';
+    } else {
+      document.getElementById("appRoot").style.display = "block";
+      render();
+    }
+  });
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { MATTERS: MATTERS, STEPS: STEPS, S: S, dashboardHTML: dashboardHTML, mattersHTML: mattersHTML, matterHTML: matterHTML, reportHTML: reportHTML, reportSheetHTML: reportSheetHTML, opinionHTML: opinionHTML, opinionDocHTML: opinionDocHTML, opinionBlocksHTML: opinionBlocksHTML, opinionTextPlain: opinionTextPlain, auditsHTML: auditsHTML, activityHTML: activityHTML, finalHTML: finalHTML, reportsHTML: reportsHTML, guidebarHTML: guidebarHTML, currentViewHTML: currentViewHTML, applyStepSideEffects: applyStepSideEffects, exportGate: exportGate, heroStatus: heroStatus, DEMO_RATING: DEMO_RATING, reportDemoEvent: reportDemoEvent };
+  module.exports = { MATTERS: MATTERS, STEPS: STEPS, S: S, dashboardHTML: dashboardHTML, mattersHTML: mattersHTML, matterHTML: matterHTML, reportHTML: reportHTML, reportSheetHTML: reportSheetHTML, opinionHTML: opinionHTML, opinionDocHTML: opinionDocHTML, opinionBlocksHTML: opinionBlocksHTML, opinionTextPlain: opinionTextPlain, auditsHTML: auditsHTML, activityHTML: activityHTML, finalHTML: finalHTML, reportsHTML: reportsHTML, guidebarHTML: guidebarHTML, currentViewHTML: currentViewHTML, applyStepSideEffects: applyStepSideEffects, exportGate: exportGate, heroStatus: heroStatus, DEMO_RATING: DEMO_RATING, reportDemoEvent: reportDemoEvent, validateDemoSession: validateDemoSession };
 }
 
 </script>
