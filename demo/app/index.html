@@ -779,7 +779,14 @@ async function validateDemoSession(fetchImpl) {
   var f = fetchImpl || (typeof fetch !== "undefined" ? fetch : null);
   try {
     if (typeof localStorage === "undefined" || !f) return null;
-    var token = localStorage.getItem("medexec_demo_session");
+    var stored = localStorage.getItem("medexec_demo_session");
+    if (!stored) return null;
+    /* The portal stores the token with JSON.stringify (DemoStore), so
+       the stored value carries surrounding quotes; a raw token has
+       none. Parse tolerantly — a quoted Bearer token fails server
+       validation and locks every signed-in user out of the app. */
+    var token = stored;
+    try { var parsed = JSON.parse(stored); if (typeof parsed === "string" && parsed) token = parsed; } catch (e) { /* stored raw */ }
     if (!token) return null;
     var r = await f("/api/demo-session", { headers: { Authorization: "Bearer " + token } });
     var data = await r.json().catch(function() { return {}; });
