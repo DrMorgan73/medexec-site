@@ -69,6 +69,20 @@ test("demo credentials standard: eye, forgot, passkey wired", () => {
   assert.ok(fs.existsSync(path.join(ROOT, "api/demo-passkey.js")));
   assert.ok(fs.existsSync(path.join(ROOT, "api/contact.js")));
 });
+test("original branded design restored: palette, serif, door intro, exact BAA sentence", () => {
+  const css = read("site.css");
+  for (const token of ["#071f3d", "#0b6f70", "#00a8cf", "#22b878", "Georgia"])
+    assert.ok(css.includes(token), "site.css missing " + token);
+  const home = read("index.html");
+  assert.match(home, /id="doorIntro"/);
+  assert.match(home, /id="doorSkip"/);
+  assert.match(home, /id="replayIntro"/);
+  assert.match(home, /Developed by doctors to help doctors\./);
+  assert.match(read("site.js"), /medexec_door_intro_v1/);
+  assert.match(read("about.html"),
+    /AWS and Anthropic Business Associate Agreements are executed; IEC is completing the remaining BAA chain before handling PHI, and MEDEXEC is not yet proven HIPAA compliant overall\./);
+  for (const p of PAGES) assert.match(read(p), /class="pilot-strip"/, p + " missing pilot strip");
+});
 test("contact form is backend-wired and warns off PHI", () => {
   assert.match(read("contact.html"), /id="contact-form"/);
   assert.match(read("contact.html"), /Do not send patient records/);
