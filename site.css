@@ -167,6 +167,9 @@ h2{margin:0;font:600 clamp(2.1rem,4.6vw,3.6rem)/1.03 var(--serif);letter-spacing
 .split p{color:var(--muted)}
 video{width:100%;border-radius:8px;background:var(--navy);
   box-shadow:0 8px 32px rgba(0,0,0,.18);border-top:5px solid var(--cyan)}
+.watch-center{text-align:center}
+.watch-center .intro{margin-inline:auto}
+.watch-center video{display:block;max-width:960px;margin:2.2rem auto 1.4rem}
 form{display:grid;gap:1rem;background:var(--surface);border-top:5px solid var(--teal);
   box-shadow:var(--shadow);padding:clamp(1.4rem,3vw,2.2rem)}
 label{display:grid;gap:.4rem;font-size:.82rem;font-weight:600}
