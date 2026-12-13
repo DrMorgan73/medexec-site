@@ -279,6 +279,7 @@ module.exports = {
   findByEmail,
   findByToken,
   tokenHash,
+  tokenHash,
   findConsumed,
   recordConsumed,
   hashPassword,

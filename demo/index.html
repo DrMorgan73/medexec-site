@@ -180,6 +180,7 @@
   .footer { padding: 2rem clamp(1rem, 4vw, 2.5rem) 3rem; border-top: 1px solid var(--faint); color: var(--muted); font-size: .78rem; }
   .footer-inner { max-width: 1220px; margin: 0 auto; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: center; }
   .muted { color: var(--muted); }
+  .pw-wrap{position:relative}.pw-wrap input{width:100%;padding-right:4.2rem}.eye-btn{position:absolute;right:.4rem;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--teal);font-weight:700;cursor:pointer;padding:.4rem}
   .small { font-size: .88rem; }
 </style>
 </head>
@@ -226,13 +227,30 @@
           </div>
           <div class="field">
             <label for="li-password">Password</label>
-            <input id="li-password" name="password" type="password" autocomplete="current-password" required>
+            <span class="pw-wrap"><input id="li-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="eye-btn" data-eye="li-password" aria-label="Show password" aria-pressed="false">Show</button></span>
           </div>
           <button class="btn" type="submit" style="width:100%;">Sign in to the demo</button>
+          <button class="btn secondary" type="button" id="passkey-login" style="width:100%;margin-top:.6rem;">Sign in with passkey (Face / fingerprint)</button>
+          <p class="small" style="margin-top:.8rem;"><button type="button" data-goto="forgot" style="background:none;border:0;color:var(--teal);font-weight:700;cursor:pointer;padding:0;">Forgot password?</button></p>
         </form>
         <p class="small muted" style="margin-top:1rem;">Demo accounts are created by MEDEXEC after a signed NDA — there is no public signup. If you received an activation email, set your password from the link in it first, then sign in here.</p>
       </div>
     </div>
+  </section>
+
+  <!-- ============ VIEW: FORGOT PASSWORD ============ -->
+  <section id="view-forgot" hidden>
+    <div class="wrap section"><div class="card form-card">
+      <p class="eyebrow">Demo Portal</p><h2>Forgot password</h2>
+      <div class="form-msg" id="forgot-msg" hidden></div>
+      <form id="forgot-form" novalidate>
+        <div class="field"><label for="fg-email">Email</label>
+        <input id="fg-email" name="email" type="email" autocomplete="email" required></div>
+        <button class="btn" type="submit" style="width:100%;">Email me a reset link</button>
+      </form>
+      <p class="small muted" style="margin-top:1rem;">If an active demo account exists for that email, a one-time reset link (valid 1 hour) is on its way.</p>
+      <p class="small"><button type="button" data-goto="login" style="background:none;border:0;color:var(--teal);font-weight:700;cursor:pointer;padding:0;">&larr; Back to sign in</button></p>
+    </div></div>
   </section>
 
   <!-- ============ VIEW: HANDOFF (signed-in) ============ -->
@@ -244,7 +262,8 @@
         <p class="lede" style="font-size:1rem;">The demo is the <strong>exact MEDEXEC dashboard as live HTML</strong> — the same layout, screens, and labels as the application — running a guided showing of the exact workflow on synthetic files: intake &rarr; per-page OCR &rarr; extraction with citations and conflicts &rarr; Pertinent Report &rarr; Expert Opinion (two inputs, AMA flag, attestation, export gate) &rarr; Expert Report Agent with self-audit &rarr; final report and export.</p>
         <p><span class="chip synth">SYNTHETIC DATA ONLY</span> <span class="chip teal">NO DATABASE — SELF-CONTAINED HTML</span></p>
         <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.2rem;">
-          <a class="btn" id="enter-demo" href="#" rel="nofollow">Open the MEDEXEC demo &rarr;</a>
+          <a class="btn" id="enter-demo" href="app/" rel="nofollow">Open the MEDEXEC demo &rarr;</a>
+          <button class="btn secondary" type="button" id="passkey-register">Add passkey (Face / fingerprint)</button>
           <button class="btn secondary" type="button" id="sign-out-1">Sign out</button>
         </div>
         <p class="small muted" id="demo-gate-note" style="margin-top:1rem;" hidden>Your access is confirmed — the demo opens from the button above.</p>
@@ -493,7 +512,7 @@ if (typeof document !== "undefined" && DEMO_APP_URL) {
 
 /* ===== View router + forms (browser only) ===== */
 if (typeof document !== "undefined") {
-  const VIEWS = ["landing", "login", "home"];
+  const VIEWS = ["landing", "login", "forgot", "home"];
   const $ = id => document.getElementById(id);
 
   function showToast(text) {
@@ -552,6 +571,33 @@ if (typeof document !== "undefined") {
     showToast("Signed in — welcome back, " + r.session.name + ".");
   });
 
+  $("forgot-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const m = $("forgot-msg"); m.hidden = false;
+    m.textContent = "Sending…";
+    try {
+      await fetch("/api/demo-forgot", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request", email: $("fg-email").value }) });
+    } catch (err) { /* generic answer either way */ }
+    m.textContent = "If an active demo account exists for that email, a one-time reset link is on its way. Check your inbox.";
+  });
+
+  $("passkey-login").addEventListener("click", async () => {
+    formMsg("login-msg", "");
+    try {
+      const data = await window.demoPasskeyLogin($("li-email").value);
+      setSessionToken(data.session, { name: data.account.name || "", email: normalizeEmail(data.account.email) });
+      showView("home"); showToast("Signed in with passkey.");
+    } catch (err) { formMsg("login-msg", err.message || "Passkey sign-in failed."); }
+  });
+
+  $("passkey-register").addEventListener("click", async () => {
+    try {
+      await window.demoPasskeyRegister(storedSessionToken());
+      showToast("Passkey added — use Face / fingerprint next time.");
+    } catch (err) { showToast(err.message || "Passkey setup failed."); }
+  });
+
   $("sign-out-1").addEventListener("click", () => {
     demoSignOut();
     showView("landing");
@@ -575,5 +621,6 @@ if (typeof document !== "undefined") {
   refreshNav();
 }
 </script>
+<script src="credentials.js"></script>
 </body>
 </html>

@@ -136,6 +136,7 @@ textarea.opinion-edit{width:100%;min-height:64px;border:1px solid var(--line);bo
 .lock-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:30px;max-width:420px;box-shadow:var(--shadow-md);text-align:center}
 .demo-tag{display:inline-block;background:var(--navy);color:#8ce0ce;font-size:10.5px;letter-spacing:.08em;border-radius:999px;padding:3px 10px;margin-bottom:10px}
 @media(max-width:900px){.app-sidebar{display:none}.app-main{padding:18px}.guidebar{left:0}.stat-grid{grid-template-columns:repeat(2,1fr)}.detail-grid,.two-input{grid-template-columns:1fr}}
+.linklike{background:none;border:0;color:var(--teal,#0b6f70);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -429,7 +430,7 @@ function dashboardHTML(step){
 function mattersHTML(step){
   var rows = MATTERS.map(function(m){
     var st = matterStatus(m, step);
-    return '<tr><td><strong>'+esc(m.subjectLabel)+'</strong><div class="sub-line">'+esc(m.id)+' · '+esc(m.clientReference)+'</div></td><td>'+esc(m.matterType)+'</td><td>'+m.pageCount+'</td><td><span class="'+badgeClass(st)+'">'+st+'</span></td><td><a href="#" data-open="'+m.id+'" style="font-weight:600">Open Case</a></td></tr>';
+    return '<tr><td><strong>'+esc(m.subjectLabel)+'</strong><div class="sub-line">'+esc(m.id)+' · '+esc(m.clientReference)+'</div></td><td>'+esc(m.matterType)+'</td><td>'+m.pageCount+'</td><td><span class="'+badgeClass(st)+'">'+st+'</span></td><td><button type="button" class="linklike" data-open="'+m.id+'" style="font-weight:600">Open Case</button></td></tr>';
   }).join("");
   return '<div class="card"><div class="eyebrow">CASE DASHBOARD</div><h3 class="card-title">Your Review Queue</h3><span class="demo-tag">SYNTHETIC DEMO DATA</span><table class="data-table"><thead><tr><th>Subject / Matter</th><th>Type</th><th>Pages</th><th>Status</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
@@ -487,7 +488,7 @@ function agentPanelHTML(){
 function matterHTML(m, step, mode){
   var isHero = m.id===HERO_ID;
   var st = isHero ? heroStatus(step) : matterStatus(m, step);
-  var head = '<a href="#" data-nav="matters" style="font-size:13px">← Back to Matters</a>'
+  var head = '<button type="button" class="linklike" data-nav="matters" style="font-size:13px">← Back to Matters</button>'
   + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-top:8px"><div><div class="eyebrow">'+esc(m.id)+' · '+esc(m.clientReference)+'</div><h1 class="page" style="margin-bottom:4px">'+esc(m.subjectLabel)+'</h1><span class="demo-tag">SYNTHETIC DEMO DATA</span></div>'
   + '<div style="display:flex;gap:10px"><button type="button" class="btn btn-primary" data-opinion="'+m.id+'">Expert Opinion</button><button type="button" class="btn btn-ghost" data-activity="1">View Activity Log</button></div></div>';
   var left = '<div class="card"><div class="eyebrow">SOURCE RECORDS</div><h3 class="card-title">Upload &amp; Process Records</h3>'+documentsHTML(m)+readQualityHTML()+'</div>';
@@ -637,20 +638,20 @@ function reportSheetHTML(m, st){
 }
 function reportHTML(m, step){
   var st = m.id===HERO_ID ? heroStatus(step) : matterStatus(m, step);
-  return '<a href="#" data-open="'+m.id+'" style="font-size:13px">← Back to Matter</a>'
+  return '<button type="button" class="linklike" data-open="'+m.id+'" style="font-size:13px">← Back to Matter</button>'
   + '<div class="eyebrow" style="margin-top:8px">'+esc(m.id)+' · '+esc(m.clientReference)+'</div><h1 class="page">Pertinent Report — '+esc(m.subjectLabel)+'</h1>'
   + '<span class="demo-tag">SYNTHETIC DEMO DATA</span>'
   + (st==="APPROVED" ? '<div class="approved-banner">APPROVED — reviewer certification recorded. Export released.</div>' : '<div class="draft-banner">IN CLINICAL REVIEW — not yet approved</div>')
   + reportSheetHTML(m, st);
 }
 function opinionHTML(m, op, interactive){
-  var head = '<a href="#" data-open="'+m.id+'" style="font-size:13px">← Back to Matter</a>'
+  var head = '<button type="button" class="linklike" data-open="'+m.id+'" style="font-size:13px">← Back to Matter</button>'
   + '<div class="eyebrow" style="margin-top:8px">'+esc(m.id)+' · '+esc(m.clientReference)+'</div><h1 class="page">Expert Opinion — '+esc(m.subjectLabel)+'</h1>'
   + '<span class="demo-tag">SYNTHETIC DEMO DATA</span>'
   + '<p style="font-size:13.5px;max-width:760px">The Expert Opinion Agent combines the matter\'s Pertinent Report with the physician\'s visit note and drafts the opinion in the standard scaffold. The draft is never final on its own: it takes effect only when the expert reviews, revises, and approves it with a named attestation. Export is blocked until approval.</p>';
   var inputs = '<div class="card"><div class="eyebrow">PATIENT EVALUATION</div><h3 class="card-title">Patient Evaluation</h3><div class="two-input">'
   + '<div class="input-card"><h5>Input A — the matter\'s Pertinent Report of record</h5><p>Pertinent Medical Record Summary · 12 sections · citations verified · version of record attached.</p></div>'
-  + '<div class="input-card"><h5>Input B — the treating physician\'s visit note, with his full assessment</h5><p><strong>synthetic-visit-note.pdf</strong> attached · PDF or image (PNG, JPEG, TIFF), max 10MB. Read through the platform OCR path. <a href="#" onclick="return false">Remove note</a></p></div>'
+  + '<div class="input-card"><h5>Input B — the treating physician\'s visit note, with his full assessment</h5><p><strong>synthetic-visit-note.pdf</strong> "+(op.noteRemoved?"removed":"attached")+" · PDF or image (PNG, JPEG, TIFF), max 10MB. Read through the platform OCR path. <button type="button" class="linklike" data-action="remove-note">"+(op.noteRemoved?"Re-attach note":"Remove note")+"</button></p></div>'
   + '</div>'
   + (interactive && !op.draft ? '<div style="margin-top:14px"><button type="button" class="btn btn-teal" id="genDraftBtn">Generate Draft</button></div>' : '')
   + '</div>';
@@ -671,7 +672,7 @@ function opinionHTML(m, op, interactive){
     : '<div class="draft-banner">DRAFT — PENDING EXPERT REVIEW</div>';
   return head + inputs
   + '<div class="card"><div class="eyebrow">EXPERT OPINION AGENT</div>' + banner + amaBlock + gaps + docView
-  + '<div style="font-size:12.5px;color:var(--ink-soft)">Insert macro… <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" onclick="return false">Insert</button></div></div>'
+  + '<div style="font-size:12.5px;color:var(--ink-soft)">Insert macro… <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:12px" data-action="insert-macro">Insert</button></div></div>'
   + '<div class="card"><div class="eyebrow">REVIEW, APPROVAL &amp; EXPORT</div><h3 class="card-title">Review, Approval &amp; Export</h3>' + review + exports
   + (op.approved ? '<p style="font-size:13px;margin-top:10px"><strong>Approved and attested by</strong> Daniel Reyes, M.D. — recorded in the activity audit trail.</p>' : '')
   + '</div>';
@@ -697,7 +698,7 @@ function exportCardHTML(){
   return '<div class="card"><div class="eyebrow">FINAL REPORT + EXPORT</div><h3 class="card-title">Export</h3><p style="font-size:13.5px">The approved Pertinent Report and Expert Opinion export from the Reports page. On the live platform these buttons generate the real files; in this demo they confirm the release state.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-export="pdf">Export PDF</button><button type="button" class="btn btn-primary" data-export="docx">Export DOCX</button></div></div>';
 }
 function activityHTML(){
-  return '<a href="#" data-open="'+HERO_ID+'" style="font-size:13px">← Back to Matter</a>'
+  return '<button type="button" class="linklike" data-open="'+HERO_ID+'" style="font-size:13px">← Back to Matter</button>'
   + '<div class="eyebrow" style="margin-top:8px">'+HERO_ID+' · SYNTH-WC-001</div><h1 class="page">Activity Log</h1><span class="demo-tag">SYNTHETIC DEMO DATA</span>'
   + activityCardHTML() + exportCardHTML();
 }
@@ -712,7 +713,7 @@ function finalHTML(){
 function reportsHTML(step){
   var rows = MATTERS.map(function(m){
     var st = matterStatus(m, step);
-    return '<tr><td><strong>'+esc(m.subjectLabel)+'</strong><div class="sub-line">'+esc(m.id)+' · '+esc(m.clientReference)+'</div></td><td><span class="'+badgeClass(st)+'">'+st+'</span></td><td>'+esc(m.updated)+'</td><td><div style="display:flex;gap:12px"><a href="#" data-report="'+m.id+'">View</a><a href="#" data-export="pdf">Download PDF</a></div></td></tr>';
+    return '<tr><td><strong>'+esc(m.subjectLabel)+'</strong><div class="sub-line">'+esc(m.id)+' · '+esc(m.clientReference)+'</div></td><td><span class="'+badgeClass(st)+'">'+st+'</span></td><td>'+esc(m.updated)+'</td><td><div style="display:flex;gap:12px"><button type="button" class="linklike" data-report="'+m.id+'">View</button><button type="button" class="linklike" data-export="pdf">Download PDF</button></div></td></tr>';
   }).join("");
   return '<h1 class="page">Reports</h1><span class="demo-tag">SYNTHETIC DEMO DATA</span><div class="card"><table class="data-table"><thead><tr><th>Subject / Matter</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
@@ -880,7 +881,15 @@ if (typeof document !== "undefined") {
     if (ev.target.id === "gAuto") { if (S.auto) { stopAuto(); render(); } else startAuto(); return; }
     var dot = ev.target.closest("[data-step]");
     if (dot) { stopAuto(); goStep(parseInt(dot.getAttribute("data-step"), 10)); return; }
-    if (ev.target.id === "genDraftBtn") { S.op.draft = true; render(); toast("Draft generated from Input A + Input B. AMA rating flag raised — approval blocked until the expert rates."); return; }
+    var actBtn = ev.target.closest("[data-action]");
+    if (actBtn && actBtn.getAttribute("data-action") === "remove-note") {
+      S.op.noteRemoved = !S.op.noteRemoved; render();
+      toast(S.op.noteRemoved ? "Visit note removed — draft generation is blocked until it is re-attached." : "Visit note re-attached (synthetic-visit-note.pdf)."); return; }
+    if (actBtn && actBtn.getAttribute("data-action") === "insert-macro") {
+      var ri = document.getElementById("ratingInput");
+      if (ri) { ri.value = (ri.value ? ri.value + " " : "") + "Rating per AMA Guides, entered by the expert."; ri.focus(); toast("Macro inserted into the rating field."); }
+      else toast("Insert is available in Expert Review, where the rating field lives."); return; }
+    if (ev.target.id === "genDraftBtn") { if (S.op.noteRemoved) { toast("Draft blocked — Input B (visit note) was removed. Re-attach it first.", true); return; } S.op.draft = true; render(); toast("Draft generated from Input A + Input B. AMA rating flag raised — approval blocked until the expert rates."); return; }
     if (ev.target.id === "beginReviewBtn") { S.op.inReview = true; render(); return; }
     if (ev.target.id === "attestBtn") {
       var inp = document.getElementById("ratingInput");

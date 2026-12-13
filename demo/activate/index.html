@@ -114,6 +114,7 @@
   .footer-inner { max-width: 1220px; margin: 0 auto; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: center; }
   .muted { color: var(--muted); }
   .small { font-size: .88rem; }
+  .pw-wrap{position:relative;display:block}.pw-wrap input{width:100%;padding-right:4.2rem}.eye-btn{position:absolute;right:.4rem;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--teal);font-weight:700;cursor:pointer;padding:.4rem}
 </style>
 </head>
 <body>
@@ -127,7 +128,7 @@
     <div class="wrap section">
       <div class="card form-card">
         <p class="eyebrow">Demo Portal</p>
-        <h2>Activate your demo account</h2>
+        <h2 id="act-title">Activate your demo account</h2>
 
         <div id="act-msg"></div>
 
@@ -138,12 +139,12 @@
           <form id="activate-form" novalidate>
             <div class="field">
               <label for="ac-password">Choose your password</label>
-              <input id="ac-password" name="password" type="password" autocomplete="new-password" required>
+              <span class="pw-wrap"><input id="ac-password" name="password" type="password" autocomplete="new-password" required><button type="button" class="eye-btn" data-eye="ac-password" aria-label="Show password" aria-pressed="false">Show</button></span>
               <p class="hint">At least 8 characters. MEDEXEC never sends passwords by email — this password is yours alone.</p>
             </div>
             <div class="field">
               <label for="ac-confirm">Confirm password</label>
-              <input id="ac-confirm" name="confirm" type="password" autocomplete="new-password" required>
+              <span class="pw-wrap"><input id="ac-confirm" name="confirm" type="password" autocomplete="new-password" required><button type="button" class="eye-btn" data-eye="ac-confirm" aria-label="Show password" aria-pressed="false">Show</button></span>
             </div>
             <button class="btn" type="submit" style="width:100%;">Set password &amp; activate</button>
           </form>
@@ -305,7 +306,9 @@ if (typeof module !== "undefined" && module.exports) {
 /* ===== Activation page wiring (browser only) ===== */
 if (typeof document !== "undefined") {
   const $ = id => document.getElementById(id);
-  const token = new URLSearchParams(window.location.search).get("token") || "";
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token") || "";
+  const resetToken = params.get("reset") || "";
 
   function showMsg(text, ok) {
     $("act-msg").innerHTML = text
@@ -314,6 +317,35 @@ if (typeof document !== "undefined") {
     if (text) $("act-msg").firstChild.textContent = text;
   }
 
+  if (resetToken) {
+    /* Forgot-password reset link: same form, reset endpoint. */
+    $("act-title").textContent = "Reset your demo password";
+    fetch("/api/demo-forgot?token=" + encodeURIComponent(resetToken))
+      .then(r => r.json()).catch(() => ({})).then(gate => {
+      if (gate.state !== "ready") {
+        $("act-blocked").hidden = false;
+        $("act-blocked-text").textContent = gate.state === "expired"
+          ? "This reset link has expired. Request a new one from the Demo Portal sign-in page."
+          : "This reset link is not valid. Request a new one from the Demo Portal sign-in page.";
+        return;
+      }
+      $("act-ready").hidden = false;
+      $("activate-form").addEventListener("submit", async e => {
+        e.preventDefault(); showMsg("");
+        const pw = $("ac-password").value;
+        if (pw.length < 8) { showMsg("Password must be at least 8 characters.", false); return; }
+        if (pw !== $("ac-confirm").value) { showMsg("Passwords do not match.", false); return; }
+        const r = await fetch("/api/demo-forgot", { method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reset", token: resetToken, password: pw }) });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data.ok) { showMsg("This reset link is no longer valid. Request a new one from the Demo Portal.", false); return; }
+        try { localStorage.setItem("medexec_demo_session", data.session); } catch (err) {}
+        $("act-ready").hidden = true; $("act-done").hidden = false;
+        showMsg("Your password is reset — you are signed in.", true);
+      });
+    });
+  } else {
   /* The gate is a server round-trip: the page never sees the token
      list. Until it answers, neither state is shown. */
   activationState(token).then(gate => {
@@ -348,7 +380,9 @@ if (typeof document !== "undefined") {
     $("act-blocked-text").textContent = texts[gate.state] || texts.unknown;
   }
   });
+  }
 }
 </script>
+<script src="../credentials.js"></script>
 </body>
 </html>
