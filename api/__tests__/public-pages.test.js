@@ -77,7 +77,7 @@ test("original branded design restored: palette, serif, door intro, exact BAA se
   assert.match(home, /id="doorIntro"/);
   assert.match(home, /id="doorSkip"/);
   assert.match(home, /id="replayIntro"/);
-  assert.match(home, /Developed by doctors to help doctors\./);
+  assert.match(home, /MEDEXEC was developed by doctors to help doctors\./);
   assert.match(read("site.js"), /medexec_door_intro_v1/);
   assert.match(read("about.html"),
     /AWS and Anthropic Business Associate Agreements are executed; IEC is completing the remaining BAA chain before handling PHI, and MEDEXEC is not yet proven HIPAA compliant overall\./);
