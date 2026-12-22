@@ -424,7 +424,7 @@ function dashboardHTML(step){
   + '<div class="stat-card"><div class="stat-label">IN CLINICAL REVIEW</div><div class="stat-value">'+counts[2]+'</div><div class="stat-note">Awaiting reviewer action</div></div>'
   + '<div class="stat-card"><div class="stat-label">APPROVED</div><div class="stat-value">'+counts[3]+'</div><div class="stat-note">Ready to release</div></div>'
   + '</div>'
-  + '<div class="card" style="border-top:3px solid #b8860b"><div class="eyebrow">QUALITY ASSURANCE</div><h3 class="card-title">Audit Reports</h3><p style="font-size:13.5px;margin:0 0 12px">Independent accuracy audits of system reports against source records.</p><button type="button" class="btn btn-teal" data-nav="audits">Open Audits</button></div>'
+  + '<div class="card" style="border-top:3px solid #b8860b"><div class="eyebrow">QUALITY ASSURANCE</div><h3 class="card-title">Audit Reports</h3><p style="font-size:13.5px;margin:0 0 12px">System reports are audited for accuracy against the source records.</p><button type="button" class="btn btn-teal" data-nav="audits">Open Audits</button></div>'
   + '<div class="card"><div class="eyebrow">MATTER QUEUE</div><h3 class="card-title">Recent Matters</h3><table class="data-table"><thead><tr><th>Matter</th><th>Client</th><th>Status</th></tr></thead><tbody>'+queueRows(step)+'</tbody></table></div>';
 }
 function mattersHTML(step){
@@ -681,7 +681,7 @@ function auditsHTML(){
   return '<div class="eyebrow">QUALITY ASSURANCE</div><h1 class="page">Audit Reports</h1><span class="demo-tag">SYNTHETIC DEMO DATA</span>'
   + '<div class="card"><div class="eyebrow">ACCURACY AUDIT AGENT</div><h3 class="card-title">Frozen Accuracy Battery</h3>'
   + '<div class="scorecard"><span class="score-chip">Precision 98.98%</span><span class="score-chip">Recall 98.47%</span><span class="score-chip">Citation coverage 100%</span></div>'
-  + '<p style="font-size:13.5px">Independent accuracy audits of system reports against source records. The Accuracy Audit Agent samples real report exports and scores them against the source record; failures are itemized, never averaged away. Weekly audit runs are scheduled on the live platform.</p>'
+  + '<p style="font-size:13.5px">System reports are audited for accuracy against the source records. The Accuracy Audit Agent samples real report exports and scores them against the source record; failures are itemized, never averaged away. Weekly audit runs are scheduled on the live platform.</p>'
   + '<table class="data-table"><thead><tr><th>Check</th><th>Result</th><th>Note</th></tr></thead><tbody>'
   + '<tr><td>Citation verification</td><td><span class="badge badge-approved">PASS</span></td><td>Every citation resolves to its source page</td></tr>'
   + '<tr><td>Age / DOB consistency scan</td><td><span class="badge badge-approved">PASS</span></td><td>Date-of-birth conflicts are flagged, cited, and carried forward for reviewer resolution</td></tr>'
@@ -856,7 +856,7 @@ if (typeof document !== "undefined") {
   document.addEventListener("click", function(ev){
     var nav = ev.target.closest("[data-nav]");
     if (nav) { ev.preventDefault(); stopAuto(); var v = nav.getAttribute("data-nav");
-      if (v==="guide") { S.view="guide"; } else if (v==="newmatter") { toast("New Matter is disabled in the demo — the walkthrough runs on bundled synthetic data only."); return; }
+      if (v==="guide") { S.view="guide"; } else if (v==="newmatter") { toast("New Matter is disabled here; the walkthrough runs only on the bundled synthetic data."); return; }
       else if (v==="charges") { toast("Charges is outside the demo walkthrough."); return; }
       else S.view = v;
       render(); return; }
@@ -888,7 +888,7 @@ if (typeof document !== "undefined") {
     if (actBtn && actBtn.getAttribute("data-action") === "insert-macro") {
       var ri = document.getElementById("ratingInput");
       if (ri) { ri.value = (ri.value ? ri.value + " " : "") + "Rating per AMA Guides, entered by the expert."; ri.focus(); toast("Macro inserted into the rating field."); }
-      else toast("Insert is available in Expert Review, where the rating field lives."); return; }
+      else toast("Insert is available in Expert Review, where the rating field is."); return; }
     if (ev.target.id === "genDraftBtn") { if (S.op.noteRemoved) { toast("Draft blocked — Input B (visit note) was removed. Re-attach it first.", true); return; } S.op.draft = true; render(); toast("Draft generated from Input A + Input B. AMA rating flag raised — approval blocked until the expert rates."); return; }
     if (ev.target.id === "beginReviewBtn") { S.op.inReview = true; render(); return; }
     if (ev.target.id === "attestBtn") {
