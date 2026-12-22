@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>MedExec Demo — Clinical Operations Dashboard (Synthetic Data)</title>
+<title>MEDEXEC Demo — Clinical Operations Dashboard (Synthetic Data)</title>
 <style>
 :root{
   --navy:#101b36;--navy-2:#16234a;--teal:#1e9e86;--teal-dark:#157a68;
@@ -657,10 +657,10 @@ function opinionHTML(m, op, interactive){
   + '</div>';
   if (!op.draft) return head + inputs + '<div class="card"><div class="eyebrow">OPINION</div><p style="font-size:13.5px;color:var(--ink-soft);margin:0">No draft yet. Generate the draft from the two inputs to see the scaffold, the AMA flag, and the export gate.</p></div>';
   var amaBlock = op.rating
-    ? '<div class="conflict-box" style="background:#f2f8f6;border-color:#bfe6da"><strong>AMA rating entered by the expert:</strong> '+esc(op.rating)+'<div style="color:var(--ink-soft);margin-top:4px">Flag dispositioned by the named expert — the agent never supplies the rating.</div></div>'
+    ? '<div class="conflict-box" style="background:#f2f8f6;border-color:#bfe6da"><strong>AMA rating entered by the expert:</strong> '+esc(op.rating)+'<div style="color:var(--ink-soft);margin-top:4px">Flag resolved by the named expert — the agent never supplies the rating.</div></div>'
     : '<div class="ama-flag"><strong>AMA rating flags (approval is blocked until dispositioned):</strong><br>AMA CALCULATIONS — [EXPERT RATING REQUIRED]. The agent does not rate impairment; the expert must enter the rating under the AMA Guides before approval can proceed.</div>';
   var gaps = '<p style="font-size:13px;margin:8px 0"><strong>Gaps the record does not support:</strong> no prior lumbar imaging in the record; no operative report (no surgery recorded). The draft claims nothing beyond the cited record.</p>';
-  var docView = '<div class="eyebrow" style="margin:12px 0 8px">OPINION DOCUMENT — AS EXPORTED (EXACT FORMAT)</div>' + opinionDocHTML(m, op);
+  var docView = '<div class="eyebrow" style="margin:12px 0 8px">OPINION DOCUMENT — AS EXPORTED</div>' + opinionDocHTML(m, op);
   var review = "";
   if (interactive) {
     if (!op.inReview && !op.approved) review = '<button type="button" class="btn btn-primary" id="beginReviewBtn">Begin Expert Review</button>';
