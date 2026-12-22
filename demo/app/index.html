@@ -148,7 +148,7 @@ textarea.opinion-edit{width:100%;min-height:64px;border:1px solid var(--line);bo
         <span class="brand-logo"><img src="../../logo.png" alt="MEDEXEC — Evidence. Verified."></span>
       </div>
       <nav id="sideNav"></nav>
-      <div class="pilot-card"><span class="dot">●</span> INTERNAL PILOT — PHI not yet authorized — see compliance checklist</div>
+      <div class="pilot-card"><span class="dot">●</span> Pilot — PHI is not yet authorized.</div>
       <div class="sidebar-foot">
         <div class="status-light"><span class="dot">●</span> All systems normal</div>
         <div class="user-row">
@@ -200,7 +200,7 @@ var FINDINGS = [
   { section: "Data Completeness", text: "Date of birth appears twice in the record with different years — surfaced as a conflict for reviewer disposition, never silently resolved.", citationLabel: "synthetic-record.pdf, pp. 1, 63", citationVerified: true, status: "CONFLICT" }
 ];
 var CONFLICTS = [
-  { title: "Date of birth — two values in record", statementA: "DOB 03/14/1978 (intake face sheet)", statementB: "DOB 03/14/1987 (p. 63, therapy note header)", isOpen: true, disposition: "Flagged DOB_CONFLICT — reviewer to confirm against source ID before approval.", conflictType: "DOB_CONFLICT" }
+  { title: "Date of birth — two values in record", statementA: "DOB 03/14/1978 (intake face sheet)", statementB: "DOB 03/14/1987 (p. 63, therapy note header)", isOpen: true, disposition: "Flagged as a date-of-birth conflict — the reviewer must confirm against source ID before approval.", conflictType: "DOB_CONFLICT" }
 ];
 var MISSING = [
   { label: "Operative report", note: "No surgery in record — item searched across all 445 pages; MISSING only because completely absent." },
@@ -226,7 +226,7 @@ var HERO_TREATMENT = [
 ];
 var HERO_CONFLICTS = [
   { title: "Date of birth — two values in record", sourceA: "p. 1", sourceB: "p. 63",
-    disposition: "DOB_CONFLICT — flagged and carried as a cited conflict; the intake face-sheet date (03/14/1978) is used in the identification block and the conflicting value is not silently resolved.",
+    disposition: "Flagged and carried forward as a cited date-of-birth conflict; the intake face-sheet date (03/14/1978) is used in the identification block and the conflicting value is not silently resolved.",
     rationale: "The intake face sheet records date of birth 03/14/1978 (p. 1); a therapy note header records 03/14/1987 (p. 63). Age-dependent statements in this report are flagged AGE_UNVERIFIABLE until the reviewer confirms the date against source identification." }
 ];
 var HERO_PAGE_ISSUES = [
@@ -456,7 +456,7 @@ function matterDetailsCard(m, step){
   + '<div class="kv"><span>Patient:</span><b>'+esc(m.claimantIdentifier)+' · DOB '+esc(m.dobA)+(m.dobB?' / '+esc(m.dobB)+' (conflict)':'')+' · DOI '+esc(m.doi)+'</b></div>'
   + '<div class="kv"><span>Jurisdiction:</span><b>'+esc(m.jurisdiction)+'</b></div>'
   + '<div class="kv"><span>Attorney:</span><b>'+esc(m.attorney)+'</b></div></div>'
-  + '<div class="card"><div class="eyebrow">PROPRIETARY ALGORITHMS</div><h3 class="card-title">Algorithm Screens</h3><p style="font-size:13px;color:var(--ink-soft);margin:0">The platform\'s proprietary screening algorithms run over the extracted record. Screens and results appear here on the live platform.</p></div>';
+  + '<div class="card"><div class="eyebrow">PROPRIETARY ALGORITHMS</div><h3 class="card-title">Algorithm Screens</h3><p style="font-size:13px;color:var(--ink-soft);margin:0">The platform\'s proprietary screening algorithms run over the extracted record.</p></div>';
 }
 function findingsHTML(){
   var f = FINDINGS.map(function(x){
@@ -477,7 +477,7 @@ function agentPanelHTML(){
     inner = '<div style="font-size:13px">'+S.agent.log.map(function(l){return '<div>▸ '+esc(l)+'</div>';}).join("")+'<div class="progress"><i style="width:70%"></i></div></div>';
   } else if (S.agent.ran) {
     inner = '<div style="font-size:13px">Last run: 11/04/2026 10:31 AM — <strong>COMPLETED</strong>. Complete draft produced (10 content sections).</div>'
-    + '<div class="conflict-box" style="background:#f2f8f6;border-color:#bfe6da"><strong>Self-audit attached</strong><div style="margin-top:6px">Citation sample: 11 citations checked against source pages — all verified; any miss would be itemized here, never hidden.<br>Age/DOB scan: 0 age mismatches · 1 DOB conflict disclosed (see Section VII) · age-dependent statements flagged until dispositioned.<br>Coverage: 445 of 445 pages read — scope complete for this record set.</div></div>'
+    + '<div class="conflict-box" style="background:#f2f8f6;border-color:#bfe6da"><strong>Self-audit attached</strong><div style="margin-top:6px">Citation sample: 11 citations checked against source pages — all verified; any miss would be itemized here, never hidden.<br>Age/DOB scan: 0 age mismatches · 1 DOB conflict disclosed (see Section VII) · age-dependent statements are flagged until the reviewer resolves them.<br>Coverage: 445 of 445 pages read — scope complete for this record set.</div></div>'
     + '<div style="font-size:12.5px;color:var(--ink-soft)">The reviewer gate is unchanged: the draft takes effect only through human review and approval.</div>';
   } else {
     inner = '<div style="font-size:13px;color:var(--ink-soft)">No agent run yet on this matter.</div>';
@@ -658,13 +658,13 @@ function opinionHTML(m, op, interactive){
   if (!op.draft) return head + inputs + '<div class="card"><div class="eyebrow">OPINION</div><p style="font-size:13.5px;color:var(--ink-soft);margin:0">No draft yet. Generate the draft from the two inputs to see the scaffold, the AMA flag, and the export gate.</p></div>';
   var amaBlock = op.rating
     ? '<div class="conflict-box" style="background:#f2f8f6;border-color:#bfe6da"><strong>AMA rating entered by the expert:</strong> '+esc(op.rating)+'<div style="color:var(--ink-soft);margin-top:4px">Flag resolved by the named expert — the agent never supplies the rating.</div></div>'
-    : '<div class="ama-flag"><strong>AMA rating flags (approval is blocked until dispositioned):</strong><br>AMA CALCULATIONS — [EXPERT RATING REQUIRED]. The agent does not rate impairment; the expert must enter the rating under the AMA Guides before approval can proceed.</div>';
+    : '<div class="ama-flag"><strong>AMA rating flags (approval is blocked until each flag is resolved):</strong><br>AMA CALCULATIONS — [EXPERT RATING REQUIRED]. The agent does not rate impairment; the expert must enter the rating under the AMA Guides before approval can proceed.</div>';
   var gaps = '<p style="font-size:13px;margin:8px 0"><strong>Gaps the record does not support:</strong> no prior lumbar imaging in the record; no operative report (no surgery recorded). The draft claims nothing beyond the cited record.</p>';
   var docView = '<div class="eyebrow" style="margin:12px 0 8px">OPINION DOCUMENT — AS EXPORTED</div>' + opinionDocHTML(m, op);
   var review = "";
   if (interactive) {
     if (!op.inReview && !op.approved) review = '<button type="button" class="btn btn-primary" id="beginReviewBtn">Begin Expert Review</button>';
-    else if (op.inReview && !op.approved) review = '<div class="field"><label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:6px">AMA impairment rating (expert entry)</label><textarea class="opinion-edit" id="ratingInput" placeholder="e.g. 7% whole person impairment — AMA Guides, 6th edition…">'+esc(op.rating)+'</textarea></div><button type="button" class="btn btn-teal" id="attestBtn">Approve &amp; Attest</button>';
+    else if (op.inReview && !op.approved) review = '<div class="field"><label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:6px">AMA impairment rating (expert entry)</label><textarea class="opinion-edit" id="ratingInput">'+esc(op.rating)+'</textarea></div><button type="button" class="btn btn-teal" id="attestBtn">Approve &amp; Attest</button>';
   }
   var exports = '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn btn-ghost" data-export="preview">Preview PDF (DRAFT-labeled)</button><button type="button" class="btn '+(op.approved?'btn-primary':'btn-ghost')+'" data-export="pdf">Export PDF</button><button type="button" class="btn '+(op.approved?'btn-primary':'btn-ghost')+'" data-export="docx">Export DOCX</button></div>';
   var banner = op.approved
@@ -684,7 +684,7 @@ function auditsHTML(){
   + '<p style="font-size:13.5px">Independent accuracy audits of system reports against source records. The Accuracy Audit Agent samples real report exports and scores them against the source record; failures are itemized, never averaged away. Weekly audit runs are scheduled on the live platform.</p>'
   + '<table class="data-table"><thead><tr><th>Check</th><th>Result</th><th>Note</th></tr></thead><tbody>'
   + '<tr><td>Citation verification</td><td><span class="badge badge-approved">PASS</span></td><td>Every citation resolves to its source page</td></tr>'
-  + '<tr><td>Age / DOB consistency scan</td><td><span class="badge badge-approved">PASS</span></td><td>DOB conflicts flag-and-continue as cited DOB_CONFLICT</td></tr>'
+  + '<tr><td>Age / DOB consistency scan</td><td><span class="badge badge-approved">PASS</span></td><td>Date-of-birth conflicts are flagged, cited, and carried forward for reviewer resolution</td></tr>'
   + '<tr><td>Coverage statement (§XII)</td><td><span class="badge badge-approved">PASS</span></td><td>Approval gated on actual recorded coverage</td></tr>'
   + '</tbody></table></div>';
 }
@@ -695,7 +695,7 @@ function activityCardHTML(){
   return '<div class="card"><div class="eyebrow">ACTIVITY — AUDIT TRAIL</div><h3 class="card-title">Activity Log</h3>'+rows+'</div>';
 }
 function exportCardHTML(){
-  return '<div class="card"><div class="eyebrow">FINAL REPORT + EXPORT</div><h3 class="card-title">Export</h3><p style="font-size:13.5px">The approved Pertinent Report and Expert Opinion export from the Reports page. On the live platform these buttons generate the real files; in this demo they confirm the release state.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-export="pdf">Export PDF</button><button type="button" class="btn btn-primary" data-export="docx">Export DOCX</button></div></div>';
+  return '<div class="card"><div class="eyebrow">FINAL REPORT + EXPORT</div><h3 class="card-title">Export</h3><p style="font-size:13.5px">The approved Pertinent Report and Expert Opinion export from the Reports page. In this demo, these buttons confirm the release state.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-export="pdf">Export PDF</button><button type="button" class="btn btn-primary" data-export="docx">Export DOCX</button></div></div>';
 }
 function activityHTML(){
   return '<button type="button" class="linklike" data-open="'+HERO_ID+'" style="font-size:13px">← Back to Matter</button>'
@@ -873,7 +873,7 @@ if (typeof document !== "undefined") {
       var expKind = exp.getAttribute("data-export");
       var expRefused = !exportGate() && expKind !== "preview";
       reportDemoEvent("action", "export_" + expKind + (expRefused ? "_refused" : ""));
-      if (expRefused) { toast("Export refused — the opinion is not approved. Approval requires every AMA rating flag dispositioned and a named expert attestation recorded.", true); return; }
+      if (expRefused) { toast("Export refused — the opinion is not approved. Approval requires every AMA rating flag to be resolved and a named expert attestation to be recorded.", true); return; }
       if (exp.getAttribute("data-export") === "preview" && !exportGate()) { toast("Preview generated — watermarked DRAFT — PENDING EXPERT REVIEW, as on the live platform."); return; }
       toast("Demo export — on the live platform this generates the real " + (exp.getAttribute("data-export")==="docx" ? "DOCX" : "PDF") + " file. Synthetic data only."); return; }
     if (ev.target.id === "gNext") { goStep(S.step + 1); return; }
